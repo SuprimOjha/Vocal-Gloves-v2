@@ -1,0 +1,10 @@
+{
+  "baud": 115200,
+  "calibration_seconds": 2.0,
+  "telemetry_timeout_ms": 200,
+  "steer_range_degrees": 35.0,
+  "pedal_range_degrees": 35.0,
+  "steering_deadzone": 0.06,
+  "smoothing_alpha": 0.35,
+  "handbrake_angle_degrees": 30.0
+}
