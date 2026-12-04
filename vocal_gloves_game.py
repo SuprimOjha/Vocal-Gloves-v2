@@ -250,7 +250,7 @@ def main() -> int:
                                 f"steer={steering:+.2f} throttle={throttle:.2f} "
                                 f"brake={brake:.2f} handbrake={handbrake} "
                                 f"frames={frame_count}",
-                                end="\\r", flush=True
+                                end="\r", flush=True
                             )
                             last_display = now
                     else:
@@ -272,12 +272,12 @@ def main() -> int:
                     brake_filter.reset()
                     handbrake_down = False
                     if now - last_display > 1.0:
-                        print("\\nTELEMETRY TIMEOUT: controller inputs released. Waiting for data...")
+                        print("\nTELEMETRY TIMEOUT: controller inputs released. Waiting for data...")
                         last_display = now
                     last_valid = now
 
     except KeyboardInterrupt:
-        print("\\nStopping Vocal Gloves controller.")
+        print("\nStopping Vocal Gloves controller.")
     except serial.SerialException as exc:
         print(f"Serial error: {exc}", file=sys.stderr)
         return 1
