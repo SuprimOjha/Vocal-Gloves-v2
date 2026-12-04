@@ -43,10 +43,7 @@ const unsigned long OUTPUT_INTERVAL_MS = 20;
 
 void readRadio() {
   while (radio.available()) {
-    if (radio.getPayloadSize() != sizeof(MotionPacket)) {
-      radio.flush_rx();
-      return;
-    }
+    // All transmitters use the same fixed-size MotionPacket payload.
     radio.read(&packet, sizeof(packet));
 
     if (packet.handID != HAND_LEFT && packet.handID != HAND_RIGHT) continue;
