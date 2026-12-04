@@ -1,165 +1,198 @@
-# Vocal Gloves V2 — PC Gaming Bridge
+# Vocal Gloves V2 — Motion-Controlled Gaming
 
-A PC-side Python application that turns continuous motion telemetry from the Vocal Gloves into an Xbox 360 virtual controller for games such as Forza Horizon.
+Vocal Gloves V2 adds a PC gaming mode to the two-glove MPU6050 + nRF24L01 hardware. The Arduino transmitters stream wrist orientation to a USB receiver, and the Python application maps those movements to a virtual Xbox 360 controller for games such as Forza Horizon.
 
-> **Hardware integration status:** this repository was empty when this starter implementation was added. The Python bridge is implemented against the JSON-lines serial protocol below. The existing gesture-only firmware from the original Vocal-Gloves repository does **not** emit this telemetry yet. The receiver firmware must be updated to forward continuous left/right MPU6050 angles before the bridge can control a game.
+This is an experimental controller. It has not yet been tested on your physical hardware; tune and validate it before relying on it in-game.
 
-## What it does
+## System architecture
 
-- Reads motion telemetry from the receiver Arduino over USB serial.
-- Calibrates each glove's neutral wrist position at startup.
-- Maps right-wrist roll to analog steering.
-- Maps left-wrist pitch to accelerator and brake.
-- Maps a configurable left-wrist roll threshold to the handbrake.
-- Smooths sensor noise and applies a steering dead zone.
-- Releases all controller inputs if serial telemetry stops arriving.
-- Provides monitor-only mode to verify the serial stream before connecting a game.
+\`\`\`text
+LEFT GLOVE                                  RIGHT GLOVE
+Arduino Nano                               Arduino Nano
+MPU6050                                    MPU6050
+nRF24L01                                   nRF24L01
+    \\                                          /
+     \\----------- 2.4 GHz nRF24L01 ----------/
+                         |
+                         v
+                  RECEIVER NANO
+                  nRF24L01 module
+                         |
+                       USB
+                         |
+                         v
+                Python game bridge
+                         |
+               Virtual Xbox controller
+                         |
+                         v
+                    Forza Horizon
+\`\`\`
 
-## Hardware data path
+## Repository structure
 
-```text
-Left MPU6050 ─┐
-              ├─ nRF24L01 wireless ─ Receiver Arduino ─ USB serial ─ Python bridge
-Right MPU6050 ┘                                                        │
-                                                                       ▼
-                                                         Virtual Xbox 360 controller
-                                                                       │
-                                                                       ▼
-                                                                Forza Horizon
-```
+- \`firmware/left_glove/left_glove_v2.ino\` — left glove sensor, calibration and transmitter.
+- \`firmware/right_glove/right_glove_v2.ino\` — right glove sensor, calibration and transmitter.
+- \`firmware/receiver/receiver_v2.ino\` — USB receiver; emits JSON telemetry.
+- \`vocal_gloves_game.py\` — Python serial-to-Xbox controller bridge.
+- \`requirements.txt\` — Python dependencies.
+- \`config.example.json\` — example tuning values.
+- \`protocol/example_motion.jsonl\` — sample receiver data.
 
-The gloves should transmit **continuous orientation values**, not only one-shot gesture IDs. A target of 50–100 telemetry frames per second is a reasonable starting point.
+## Hardware and wiring
 
-## Serial protocol required by the Python bridge
+The firmware retains the original project's pin assignments.
 
-The receiver must print one JSON object per line at 115200 baud (configurable). Angles are in degrees and should be relative to each glove's calibrated neutral orientation.
+### Each glove (Arduino Nano)
 
-Example:
+| Module | Module pin | Nano pin |
+|---|---|---|
+| MPU6050 | VCC | 5V only if your breakout board supports 5V; otherwise 3.3V |
+| MPU6050 | GND | GND |
+| MPU6050 | SDA | A4 |
+| MPU6050 | SCL | A5 |
+| nRF24L01 | VCC | **3.3V regulated supply** |
+| nRF24L01 | GND | GND |
+| nRF24L01 | CE | D9 |
+| nRF24L01 | CSN/CS | D10 |
+| nRF24L01 | SCK | D13 |
+| nRF24L01 | MOSI | D11 |
+| nRF24L01 | MISO | D12 |
 
-```json
-{"type":"motion","left":{"roll":0.8,"pitch":-3.2},"right":{"roll":12.5,"pitch":1.1}}
-```
+Additional left glove controls:
 
-Required fields:
-
-| Field | Meaning |
+| Component | Nano pin |
 |---|---|
-| `type` | Must be `motion` |
-| `left.roll` | Left glove roll angle, degrees |
-| `left.pitch` | Left glove pitch angle, degrees |
-| `right.roll` | Right glove roll angle, degrees |
-| `right.pitch` | Right glove pitch angle, degrees |
+| Enable/disable button | D4 to GND (internal pull-up enabled) |
+| Status LED | D3 |
 
-Send one complete JSON object followed by a newline for every frame. Do not print debug messages to the same serial stream; send diagnostics to a separate debug serial port or remove them while gaming.
+The right glove's D4 button is retained as an input pin for hardware compatibility but is not used in gaming mode.
 
-A minimal receiver-side output line looks like:
+### Receiver (Arduino Nano)
 
-```cpp
-Serial.print("{\"type\":\"motion\",\"left\":{\"roll\":");
-Serial.print(leftRoll, 2);
-Serial.print(",\"pitch\":");
-Serial.print(leftPitch, 2);
-Serial.print("},\"right\":{\"roll\":");
-Serial.print(rightRoll, 2);
-Serial.print(",\"pitch\":");
-Serial.print(rightPitch, 2);
-Serial.println("}}");
-```
+| nRF24L01 pin | Nano pin |
+|---|---|
+| VCC | **3.3V regulated supply** |
+| GND | GND |
+| CE | D9 |
+| CSN/CS | D10 |
+| SCK | D13 |
+| MOSI | D11 |
+| MISO | D12 |
 
-This snippet illustrates the wire format only; it must be integrated with the actual V2 receiver and its nRF24 packet format.
+Connect the receiver Nano to the PC using USB. The receiver gaming firmware does not use the DFPlayer Mini or SD card.
 
-## Controls
+**Power warning:** Never power an nRF24L01 directly from 5V. Use a stable 3.3V regulator with adequate peak current and a 10–47 µF capacitor close to the radio's VCC/GND pins. Keep wiring short. All grounds in each glove must be common. Check the voltage requirements of your specific MPU6050 breakout board before powering it.
 
-Default mapping (adjustable through command-line options):
+## Arduino IDE setup and upload
 
-| Glove movement | Virtual Xbox input |
+1. Install the Arduino IDE.
+2. In Library Manager, install **RF24 by TMRh20**.
+3. Select the correct Nano board and processor/bootloader option for your particular Nano.
+4. Connect only the left glove Nano by USB.
+5. Open \`firmware/left_glove/left_glove_v2.ino\`, select its COM port and upload.
+6. Connect the right glove Nano and upload \`firmware/right_glove/right_glove_v2.ino\`.
+7. Connect the receiver Nano and upload \`firmware/receiver/receiver_v2.ino\`.
+8. Power both gloves and receiver. Keep each glove still in its natural neutral position during its startup calibration.
+
+Each glove calibrates independently. Avoid moving the glove for the short calibration period after powering it on.
+
+## Radio protocol
+
+The transmitters send a compact 7-byte binary packet:
+
+| Field | Type | Description |
+|---|---|---|
+| type | uint8 | 1 = motion, 2 = left master state |
+| handID | uint8 | 1 = left, 2 = right |
+| sequence | uint8 | Per-transmitter packet counter |
+| pitchCentiDeg | int16 | Pitch in hundredths of a degree |
+| rollCentiDeg | int16 | Roll in hundredths of a degree |
+
+The left and right transmitters use the same radio address, channel 100, 250 kbps data rate and RF24 library. Their nominal 50 Hz transmission schedules are staggered by 10 ms to reduce packet collisions. The receiver sends a new serial frame at up to 50 Hz when it has recent data from both gloves.
+
+## USB serial protocol
+
+The receiver emits one JSON object per line at 115200 baud:
+
+\`\`\`json
+{"type":"motion","left":{"roll":0.8,"pitch":-3.2},"right":{"roll":12.5,"pitch":1.1}}
+\`\`\`
+
+The angles are absolute orientation values in degrees. The Python bridge collects a neutral baseline at startup and subtracts it.
+
+The receiver emits no startup banners or debug messages on USB serial, because the Python program expects JSON lines only. If either glove stops sending or the left master switch disables gaming, the receiver stops producing motion frames. The Python timeout then releases all virtual controller inputs.
+
+## Python installation (Windows)
+
+1. Install Python 3.10 or newer.
+2. Install the ViGEmBus driver from [Nefarius ViGEmBus releases](https://github.com/nefarius/ViGEmBus/releases). \`vgamepad\` uses this driver to create an Xbox 360 virtual controller.
+3. Clone the repository and open PowerShell in its folder.
+4. Install dependencies:
+
+\`\`\`powershell
+py -m pip install -r requirements.txt
+\`\`\`
+
+5. Connect the receiver Nano to USB. Close Arduino Serial Monitor and any other program using the receiver COM port.
+
+List serial ports:
+
+\`\`\`powershell
+py vocal_gloves_game.py --list-ports
+\`\`\`
+
+First test the data without gamepad output:
+
+\`\`\`powershell
+py vocal_gloves_game.py --port COM5 --monitor-only
+\`\`\`
+
+Replace \`COM5\` with your receiver's actual port. Once the monitor values respond correctly to hand movement, start the controller:
+
+\`\`\`powershell
+py vocal_gloves_game.py --port COM5
+\`\`\`
+
+Keep both gloves in the intended neutral driving pose during the two-second calibration at startup.
+
+## Default game controls
+
+| Movement | Virtual Xbox input |
 |---|---|
 | Right wrist roll left/right | Left stick steering |
 | Left wrist pitch forward | Right trigger (accelerator) |
 | Left wrist pitch backward | Left trigger (brake) |
-| Left wrist roll beyond threshold | A button (handbrake) |
-| No movement / neutral | Release corresponding input |
+| Left wrist roll past threshold | A button (handbrake) |
 
-The exact positive/negative direction depends on how each MPU6050 is mounted. Use the inversion flags if a control moves in the wrong direction.
+The exact direction depends on the sensor's orientation and how the gloves are worn. Use the inversion options if needed:
 
-## Installation (Windows)
-
-1. Install Python 3.10 or newer.
-2. Install the [ViGEmBus driver](https://github.com/nefarius/ViGEmBus/releases). It provides the virtual Xbox 360 controller used by `vgamepad`.
-3. Clone this repository and open a terminal in the project folder.
-4. Install Python dependencies:
-
-```powershell
-py -m pip install -r requirements.txt
-```
-
-5. Connect the receiver Arduino by USB and identify its COM port in Device Manager.
-
-## Run
-
-First verify telemetry without sending gamepad inputs:
-
-```powershell
-py vocal_gloves_game.py --port COM5 --monitor-only
-```
-
-Then enable the virtual controller:
-
-```powershell
-py vocal_gloves_game.py --port COM5
-```
-
-Replace `COM5` with the receiver's actual port. Close Arduino Serial Monitor or any other program using that port before starting the bridge.
-
-At startup, keep both gloves still in a comfortable neutral position during calibration. The app collects samples for two seconds by default.
-
-Useful options:
-
-```powershell
-py vocal_gloves_game.py --help
+\`\`\`powershell
 py vocal_gloves_game.py --port COM5 --steer-invert
 py vocal_gloves_game.py --port COM5 --throttle-invert
-py vocal_gloves_game.py --port COM5 --baud 115200 --deadzone 0.06
-```
+py vocal_gloves_game.py --port COM5 --deadzone 0.06
+\`\`\`
 
-Press **Ctrl+C** to stop. The bridge releases all virtual controller inputs when it exits.
-
-## Forza Horizon setup
-
-1. Start the bridge and confirm that Windows detects an Xbox 360 controller (for example, with `joy.cpl`).
-2. In Forza Horizon, open the controller settings and select the Xbox controller if needed.
-3. Set steering, acceleration and braking to the corresponding gamepad axes/triggers.
-4. Begin with low steering sensitivity and test in a safe, low-speed area.
-5. Tune the wrist range and inversion flags before attempting high-speed driving.
-
-## Safety and limitations
-
-- This is an experimental motion controller, not a certified driving controller.
-- Never use it to control a real vehicle.
-- The app has a telemetry timeout failsafe: if no valid motion frame arrives for 200 ms (configurable), it releases steering, throttle, brake and handbrake.
-- The current MPU6050-only hardware measures wrist orientation; it cannot independently sense finger flex or guarantee precise analog pedal pressure.
-- Accuracy and latency must be measured on the assembled gloves. No 100% accuracy claim is made.
-- The Python bridge cannot work with the original gesture-ID-only receiver firmware until that firmware emits the JSON telemetry protocol above.
-
-## Project files
-
-- `vocal_gloves_game.py` — serial reader, calibration, filtering and virtual controller output.
-- `requirements.txt` — Python dependencies.
-- `config.example.json` — example tuning values.
-- `protocol/example_motion.jsonl` — sample receiver telemetry.
+Press Ctrl+C to stop the bridge. It releases the virtual controller inputs on exit. The 200 ms telemetry timeout also releases inputs if data stops arriving.
 
 ## Troubleshooting
 
-**No serial data / timeout:** check the COM port, baud rate, USB cable and receiver firmware. Close Arduino IDE Serial Monitor.
+- **MPU6050 not detected:** check SDA=A4, SCL=A5, common ground and the breakout board's supply voltage.
+- **nRF24L01 not detected / packets missing:** verify CE=D9, CSN=D10, SPI pins, 3.3V supply and local decoupling capacitor. Do not use 5V on the radio.
+- **Receiver gets no frames:** check all radios use channel 100, 250 kbps, the same address and RF24 packet structure. Keep the radios away from USB 3.0 noise and test at short range first.
+- **Python calibration fails:** both transmitters must be powered and the receiver must be receiving fresh packets from both gloves. Use \`--monitor-only\` to diagnose.
+- **No Xbox controller appears:** confirm ViGEmBus is installed and restart Windows.
+- **Wrong steering/pedal direction:** use the inversion options.
+- **Unstable values:** secure the MPU6050 firmly, recalibrate while motionless, and adjust smoothing/deadzone in the Python options.
 
-**Invalid JSON lines:** the serial stream must contain only one JSON object per line. Remove startup banners and debug prints from the same port.
+## Limitations and safety
 
-**No virtual controller:** install ViGEmBus, reinstall requirements, and run on Windows.
-
-**Steering or pedals reversed:** use `--steer-invert` or `--throttle-invert`, or adjust glove mounting and calibration.
-
-**Controls remain neutral:** confirm that both glove objects and all four angle fields are present in each telemetry frame. Try `--monitor-only` first.
+- The MPU6050 measures wrist orientation, not finger bending or actual pedal force.
+- Accelerometer readings can be affected by rapid linear acceleration; the complementary filter reduces some noise/drift but is not perfect.
+- nRF24 packets can be lost due to interference, power instability or collisions. The receiver and Python timeout are designed to fail neutral rather than hold an input indefinitely.
+- 100% accuracy cannot be guaranteed. Test steering response, packet loss, latency and neutral stability on your actual build.
+- This is a game controller only. Never use it to control a real vehicle.
 
 ## License
 
-No license has been selected for this repository yet. Add a license file before distributing or reusing the project.
+No license has been selected yet. Add a license before redistributing this project.
