@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vocal Gloves | Telekinesis Lab</title>
+  <style>
+    :root { color-scheme: dark; font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; overflow: hidden; background: #050914; color: #e8f1ff; }
+    #scene { position: fixed; inset: 0; }
+    .panel { position: fixed; z-index: 2; background: rgba(8, 17, 34, .76); border: 1px solid rgba(119, 177, 255, .2); backdrop-filter: blur(16px); border-radius: 16px; box-shadow: 0 16px 50px #0006; }
+    .top { top: 18px; left: 18px; padding: 16px 18px; width: min(370px, calc(100vw - 36px)); }
+    h1 { margin: 0 0 5px; font-size: 17px; letter-spacing: .08em; text-transform: uppercase; }
+    .sub { color: #8ea7c9; font-size: 12px; }
+    .status { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 12px; color: #a9bfdc; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #e4a44c; box-shadow: 0 0 12px currentColor; }
+    .dot.live { background: #54e0a0; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+    .stat { background: #101e35; border-radius: 9px; padding: 9px; }
+    .stat small { display: block; color: #7f99bc; font-size: 10px; text-transform: uppercase; }
+    .stat strong { display: block; margin-top: 4px; font-size: 14px; font-variant-numeric: tabular-nums; }
+    .help { right: 18px; top: 18px; width: min(260px, calc(100vw - 36px)); padding: 15px; font-size: 12px; color: #b6c8e2; line-height: 1.6; }
+    .help b { color: #edf5ff; }
+    .help kbd { display: inline-block; padding: 1px 6px; border: 1px solid #476181; border-radius: 5px; color: white; background: #172943; }
+    .bottom { bottom: 18px; left: 50%; transform: translateX(-50%); padding: 11px 16px; display: flex; gap: 14px; align-items: center; white-space: nowrap; font-size: 12px; }
+    button { color: #eaf4ff; background: #174c79; border: 1px solid #438bc2; border-radius: 8px; padding: 8px 12px; cursor: pointer; font-weight: 650; }
+    button.active { background: #087b65; border-color: #46e0b5; }
+    #message { color: #9db4d3; }
+    @media (max-width: 650px) { .help { top: auto; bottom: 78px; left: 18px; right: 18px; width: auto; } .top { width: 260px; } .bottom { width: calc(100vw - 36px); justify-content: space-between; gap: 8px; } }
+  </style>
+</head>
+<body>
+  <div id="scene"></div>
+  <section class="panel top">
+    <h1>Telekinesis Lab</h1>
+    <div class="sub">VOCAL GLOVES V2 · MOTION INTERACTION PROTOTYPE</div>
+    <div class="status"><span id="dot" class="dot"></span><span id="connection">Waiting for glove telemetry</span></div>
+    <div class="stats">
+      <div class="stat"><small>Control X</small><strong id="xv">0.00</strong></div>
+      <div class="stat"><small>Control Y</small><strong id="yv">0.00</strong></div>
+      <div class="stat"><small>Control Z</small><strong id="zv">0.00</strong></div>
+    </div>
+  </section>
+  <aside class="panel help">
+    <b>Hand mapping</b><br>
+    Right wrist roll → X / left-right<br>
+    Right wrist pitch → Y / up-down<br>
+    Left wrist pitch → Z / depth<br>
+    Left wrist roll → object rotation<br><br>
+    <b>Interaction</b><br>
+    Press <kbd>M</kbd> or click Magnetic Field to attract the nearest object. Move your wrists to carry it. Toggle again to release with momentum.<br><br>
+    <span style="color:#e9b86b">This is virtual 3D mapping, not measured physical XYZ position.</span>
+  </aside>
+  <div class="panel bottom">
+    <button id="magnet">Magnetic Field: OFF [M]</button>
+    <span id="message">Move wrists to move the control field</span>
+  </div>
+  <script type="module">
+    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+    const host = document.querySelector('#scene');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x050914);
+    scene.fog = new THREE.FogExp2(0x050914, 0.035);
+    const camera = new THREE.PerspectiveCamera(52, innerWidth / innerHeight, 0.1, 100);
+    camera.position.set(0, 2.4, 10.5);
+    camera.lookAt(0, 0, 0);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    host.appendChild(renderer.domElement);
+
+    scene.add(new THREE.AmbientLight(0x91b7ff, 1.4));
+    const key = new THREE.PointLight(0x5caaff, 65, 30);
+    key.position.set(-4, 5, 6); scene.add(key);
+    const rim = new THREE.PointLight(0x4dffd1, 45, 25);
+    rim.position.set(5, -2, -4); scene.add(rim);
+
+    const grid = new THREE.GridHelper(24, 36, 0x21466c, 0x12243b);
+    grid.position.y = -3.1; scene.add(grid);
+    const starsGeo = new THREE.BufferGeometry();
+    const starPositions = [];
+    for (let i = 0; i < 450; i++) starPositions.push((Math.random() - .5) * 35, (Math.random() - .5) * 22, (Math.random() - .5) * 24 - 5);
+    starsGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPositions, 3));
+    scene.add(new THREE.Points(starsGeo, new THREE.PointsMaterial({ color: 0x779ac7, size: .025 })));
+
+    const objects = [];
+    const materials = [0x4a9eff, 0x47e0c0, 0xb58aff, 0xffb45f, 0xff668c];
+    const geometries = [new THREE.IcosahedronGeometry(.58, 1), new THREE.BoxGeometry(.85, .85, .85), new THREE.TorusKnotGeometry(.38, .13, 100, 12), new THREE.OctahedronGeometry(.62, 0), new THREE.SphereGeometry(.55, 32, 24)];
+    const positions = [[-2.7, .4, 0], [-1.2, -.9, -1], [.8, .9, -1.7], [2.7, -.5, .4], [1.4, 1.8, 1]];
+    for (let i = 0; i < geometries.length; i++) {
+      const material = new THREE.MeshStandardMaterial({ color: materials[i], metalness: .48, roughness: .24, emissive: materials[i], emissiveIntensity: .12 });
+      const mesh = new THREE.Mesh(geometries[i], material);
+      mesh.position.set(...positions[i]);
+      mesh.userData.velocity = new THREE.Vector3();
+      mesh.userData.base = mesh.position.clone();
+      scene.add(mesh); objects.push(mesh);
+      const glow = new THREE.PointLight(materials[i], 2.5, 2.5);
+      mesh.add(glow);
+    }
+
+    const cursor = new THREE.Group();
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(.48, .025, 12, 64), new THREE.MeshBasicMaterial({ color: 0x66e7ff }));
+    ring.rotation.x = Math.PI / 2; cursor.add(ring);
+    const core = new THREE.Mesh(new THREE.SphereGeometry(.09, 20, 16), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    cursor.add(core);
+    const aura = new THREE.Mesh(new THREE.SphereGeometry(.72, 24, 16), new THREE.MeshBasicMaterial({ color: 0x37baff, transparent: true, opacity: .07, wireframe: true }));
+    cursor.add(aura); scene.add(cursor);
+
+    let motion = { connected: false, calibrated: false, left_roll: 0, left_pitch: 0, right_roll: 0, right_pitch: 0 };
+    let target = new THREE.Vector3();
+    let held = null;
+    let magnetic = false;
+    let previousTarget = new THREE.Vector3();
+    let lastTime = performance.now();
+
+    function setMagnetic(next) {
+      magnetic = next;
+      document.querySelector('#magnet').classList.toggle('active', magnetic);
+      document.querySelector('#magnet').textContent = `Magnetic Field: ${magnetic ? 'ON' : 'OFF'} [M]`;
+      const message = document.querySelector('#message');
+      if (magnetic && !held) {
+        let nearest = null, distance = 1.35;
+        for (const object of objects) {
+          const d = object.position.distanceTo(target);
+          if (d < distance) { nearest = object; distance = d; }
+        }
+        if (nearest) { held = nearest; message.textContent = 'Object captured — move your wrists'; }
+        else message.textContent = 'No object in range — move the field closer';
+      } else if (!magnetic && held) {
+        held.userData.velocity.copy(target).sub(previousTarget).multiplyScalar(18);
+        held = null; message.textContent = 'Object released';
+      } else if (!magnetic) message.textContent = 'Move wrists to move the control field';
+      aura.material.opacity = magnetic ? .2 : .07;
+      ring.material.color.set(magnetic ? 0x54ffc7 : 0x66e7ff);
+    }
+
+    document.querySelector('#magnet').addEventListener('click', () => setMagnetic(!magnetic));
+    addEventListener('keydown', event => { if (event.key.toLowerCase() === 'm' && !event.repeat) setMagnetic(!magnetic); });
+
+    function connect() {
+      const protocol = location.protocol === 'https:' ? 'wss' : 'ws';
+      const socket = new WebSocket(`${protocol}://${location.host}/ws`);
+      socket.onmessage = event => { try { motion = JSON.parse(event.data); } catch {} };
+      socket.onclose = () => setTimeout(connect, 1200);
+      socket.onerror = () => socket.close();
+    }
+    connect();
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min((now - lastTime) / 1000, .05); lastTime = now;
+      const connected = motion.connected && motion.calibrated && (motion.age_ms ?? 9999) < 500;
+      document.querySelector('#dot').classList.toggle('live', connected);
+      document.querySelector('#connection').textContent = connected ? 'Gloves connected · calibrated' : (motion.connected ? 'Calibrating / waiting for stable data' : 'No live glove data · start bridge in demo mode');
+
+      const desired = new THREE.Vector3(
+        THREE.MathUtils.clamp(motion.right_roll / 32, -1, 1) * 4.2,
+        THREE.MathUtils.clamp(motion.right_pitch / 32, -1, 1) * 2.6,
+        THREE.MathUtils.clamp(motion.left_pitch / 32, -1, 1) * 2.6
+      );
+      target.lerp(desired, 1 - Math.exp(-dt * 8));
+      cursor.position.copy(target);
+      cursor.rotation.z = THREE.MathUtils.degToRad(THREE.MathUtils.clamp(motion.left_roll, -70, 70));
+      document.querySelector('#xv').textContent = target.x.toFixed(2);
+      document.querySelector('#yv').textContent = target.y.toFixed(2);
+      document.querySelector('#zv').textContent = target.z.toFixed(2);
+
+      for (const object of objects) {
+        if (object === held) {
+          object.position.lerp(target, 1 - Math.exp(-dt * 11));
+          object.rotation.z = THREE.MathUtils.lerp(object.rotation.z, cursor.rotation.z, .12);
+          object.userData.velocity.set(0, 0, 0);
+        } else {
+          object.position.addScaledVector(object.userData.velocity, dt);
+          object.userData.velocity.multiplyScalar(Math.exp(-2.2 * dt));
+          object.rotation.x += dt * .18;
+          object.rotation.y += dt * .28;
+        }
+      }
+      previousTarget.copy(target);
+      renderer.render(scene, camera);
+    }
+    requestAnimationFrame(animate);
+    addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight);
+    });
+  </script>
+</body>
+</html>
