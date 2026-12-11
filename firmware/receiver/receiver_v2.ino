@@ -70,16 +70,19 @@ void printMotionFrame() {
   bool leftFresh = leftHand.received && (now - leftHand.lastSeen <= HAND_TIMEOUT_MS);
   bool rightFresh = rightHand.received && (now - rightHand.lastSeen <= HAND_TIMEOUT_MS);
 
-  if (!gameEnabled || !leftFresh || !rightFresh) return;
+  // The right glove is sufficient for the Telekinesis Lab. When the left
+  // glove is absent, emit neutral left-hand values. If the left glove is
+  // present, its master switch can still pause the dual-glove game stream.
+  if (!rightFresh || (leftFresh && !gameEnabled)) return;
   if (now - lastOutputMs < OUTPUT_INTERVAL_MS) return;
 
   lastOutputMs = now;
 
   // Strict JSON Lines protocol consumed by vocal_gloves_game.py.
   Serial.print(F("{\"type\":\"motion\",\"left\":{\"roll\":"));
-  Serial.print(leftHand.roll, 2);
+  Serial.print(leftFresh ? leftHand.roll : 0.0f, 2);
   Serial.print(F(",\"pitch\":"));
-  Serial.print(leftHand.pitch, 2);
+  Serial.print(leftFresh ? leftHand.pitch : 0.0f, 2);
   Serial.print(F("},\"right\":{\"roll\":"));
   Serial.print(rightHand.roll, 2);
   Serial.print(F(",\"pitch\":"));
