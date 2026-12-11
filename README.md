@@ -196,3 +196,19 @@ Press Ctrl+C to stop the bridge. It releases the virtual controller inputs on ex
 ## License
 
 No license has been selected yet. Add a license before redistributing this project.
+
+
+## Telekinesis Lab (single right-glove control)
+
+The `telekinesis/` folder is a standalone HTML + Python application. It does **not** contain a Node.js/Vite project or a `package.json`; do not run `npm install` or `npm run dev` there.
+
+From the repository root in PowerShell:
+
+```powershell
+py -m pip install -r telekinesis/requirements.txt
+py telekinesis/bridge.py --demo
+```
+
+Open http://127.0.0.1:8765. For real hardware, use `py telekinesis/bridge.py --list-ports`, then start it with `py telekinesis/bridge.py --port COM5` (replace COM5 with the receiver's port). See [telekinesis/README.md](telekinesis/README.md) for the complete instructions and controls.
+
+The 3D scene uses right wrist roll and pitch; Q/E adjust depth and M toggles magnetic capture. The current receiver firmware still requires both glove transmitters to be active before it emits telemetry.
