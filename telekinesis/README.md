@@ -47,7 +47,7 @@ py telekinesis/bridge.py --port COM5
 
 6. Open **http://127.0.0.1:8765**.
 
-The existing receiver firmware only outputs a motion frame after it has recent data from both transmitters and the left-hand master switch is enabled. Therefore, for the current receiver firmware, the left glove must also be powered and transmitting even though the 3D controls use only the right glove. This is a receiver-firmware requirement, not a control mapping requirement.
+The updated receiver firmware supports right-glove-only telemetry: it emits frames when the right glove is active and fills the left-hand values with zero if the left glove is absent. You do not need to power the left glove for this 3D demo. The left glove remains available for the two-glove racing mode.
 
 Keep the right glove still during its firmware startup calibration. Keep it still again while the Python bridge gathers its neutral baseline.
 
