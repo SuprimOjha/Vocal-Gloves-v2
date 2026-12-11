@@ -211,4 +211,4 @@ py telekinesis/bridge.py --demo
 
 Open http://127.0.0.1:8765. For real hardware, use `py telekinesis/bridge.py --list-ports`, then start it with `py telekinesis/bridge.py --port COM5` (replace COM5 with the receiver's port). See [telekinesis/README.md](telekinesis/README.md) for the complete instructions and controls.
 
-The 3D scene uses right wrist roll and pitch; Q/E adjust depth and M toggles magnetic capture. The current receiver firmware still requires both glove transmitters to be active before it emits telemetry.
+The 3D scene uses right wrist roll and pitch; Q/E adjust depth and M toggles magnetic capture. The updated receiver firmware supports right-glove-only telemetry for this mode; the left glove remains available for two-glove racing.
