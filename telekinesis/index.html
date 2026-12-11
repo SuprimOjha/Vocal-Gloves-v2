@@ -46,10 +46,9 @@
     <b>Hand mapping</b><br>
     Right wrist roll → X / left-right<br>
     Right wrist pitch → Y / up-down<br>
-    Left wrist pitch → Z / depth<br>
-    Left wrist roll → object rotation<br><br>
+    <kbd>Q</kbd> / <kbd>E</kbd> → Z / depth<br><br>
     <b>Interaction</b><br>
-    Press <kbd>M</kbd> or click Magnetic Field to attract the nearest object. Move your wrists to carry it. Toggle again to release with momentum.<br><br>
+    Press <kbd>M</kbd> or click Magnetic Field to attract the nearest object. Move your right wrist to carry it. Toggle again to release with momentum.<br><br>
     <span style="color:#e9b86b">This is virtual 3D mapping, not measured physical XYZ position.</span>
   </aside>
   <div class="panel bottom">
@@ -114,6 +113,7 @@
     let held = null;
     let magnetic = false;
     let previousTarget = new THREE.Vector3();
+    let depthOffset = 0;
     let lastTime = performance.now();
 
     function setMagnetic(next) {
@@ -138,7 +138,12 @@
     }
 
     document.querySelector('#magnet').addEventListener('click', () => setMagnetic(!magnetic));
-    addEventListener('keydown', event => { if (event.key.toLowerCase() === 'm' && !event.repeat) setMagnetic(!magnetic); });
+    addEventListener('keydown', event => {
+      const key = event.key.toLowerCase();
+      if (key === 'm' && !event.repeat) setMagnetic(!magnetic);
+      if (key === 'q') depthOffset = THREE.MathUtils.clamp(depthOffset - 0.25, -2.6, 2.6);
+      if (key === 'e') depthOffset = THREE.MathUtils.clamp(depthOffset + 0.25, -2.6, 2.6);
+    });
 
     function connect() {
       const protocol = location.protocol === 'https:' ? 'wss' : 'ws';
@@ -159,11 +164,10 @@
       const desired = new THREE.Vector3(
         THREE.MathUtils.clamp(motion.right_roll / 32, -1, 1) * 4.2,
         THREE.MathUtils.clamp(motion.right_pitch / 32, -1, 1) * 2.6,
-        THREE.MathUtils.clamp(motion.left_pitch / 32, -1, 1) * 2.6
+        depthOffset
       );
       target.lerp(desired, 1 - Math.exp(-dt * 8));
       cursor.position.copy(target);
-      cursor.rotation.z = THREE.MathUtils.degToRad(THREE.MathUtils.clamp(motion.left_roll, -70, 70));
       document.querySelector('#xv').textContent = target.x.toFixed(2);
       document.querySelector('#yv').textContent = target.y.toFixed(2);
       document.querySelector('#zv').textContent = target.z.toFixed(2);
@@ -171,7 +175,6 @@
       for (const object of objects) {
         if (object === held) {
           object.position.lerp(target, 1 - Math.exp(-dt * 11));
-          object.rotation.z = THREE.MathUtils.lerp(object.rotation.z, cursor.rotation.z, .12);
           object.userData.velocity.set(0, 0, 0);
         } else {
           object.position.addScaledVector(object.userData.velocity, dt);
