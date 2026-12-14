@@ -1,195 +1,217 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Vocal Gloves | Telekinesis Lab</title>
-  <style>
-    :root { color-scheme: dark; font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
-    * { box-sizing: border-box; }
-    body { margin: 0; overflow: hidden; background: #050914; color: #e8f1ff; }
-    #scene { position: fixed; inset: 0; }
-    .panel { position: fixed; z-index: 2; background: rgba(8, 17, 34, .76); border: 1px solid rgba(119, 177, 255, .2); backdrop-filter: blur(16px); border-radius: 16px; box-shadow: 0 16px 50px #0006; }
-    .top { top: 18px; left: 18px; padding: 16px 18px; width: min(370px, calc(100vw - 36px)); }
-    h1 { margin: 0 0 5px; font-size: 17px; letter-spacing: .08em; text-transform: uppercase; }
-    .sub { color: #8ea7c9; font-size: 12px; }
-    .status { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 12px; color: #a9bfdc; }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: #e4a44c; box-shadow: 0 0 12px currentColor; }
-    .dot.live { background: #54e0a0; }
-    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
-    .stat { background: #101e35; border-radius: 9px; padding: 9px; }
-    .stat small { display: block; color: #7f99bc; font-size: 10px; text-transform: uppercase; }
-    .stat strong { display: block; margin-top: 4px; font-size: 14px; font-variant-numeric: tabular-nums; }
-    .help { right: 18px; top: 18px; width: min(260px, calc(100vw - 36px)); padding: 15px; font-size: 12px; color: #b6c8e2; line-height: 1.6; }
-    .help b { color: #edf5ff; }
-    .help kbd { display: inline-block; padding: 1px 6px; border: 1px solid #476181; border-radius: 5px; color: white; background: #172943; }
-    .bottom { bottom: 18px; left: 50%; transform: translateX(-50%); padding: 11px 16px; display: flex; gap: 14px; align-items: center; white-space: nowrap; font-size: 12px; }
-    button { color: #eaf4ff; background: #174c79; border: 1px solid #438bc2; border-radius: 8px; padding: 8px 12px; cursor: pointer; font-weight: 650; }
-    button.active { background: #087b65; border-color: #46e0b5; }
-    #message { color: #9db4d3; }
-    @media (max-width: 650px) { .help { top: auto; bottom: 78px; left: 18px; right: 18px; width: auto; } .top { width: 260px; } .bottom { width: calc(100vw - 36px); justify-content: space-between; gap: 8px; } }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vocal Gloves — Holographic Engine Lab</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,Segoe UI,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#020711;color:#eaf5ff}
+canvas{display:block;touch-action:none}
+.panel{position:fixed;background:#05102acc;border:1px solid #24507888;border-radius:12px;padding:12px 14px;font-size:12px;line-height:1.7;color:#b7cde4}
+.top{top:14px;left:14px;width:270px}
+h1{font-size:15px;margin:0 0 4px;color:#fff}
+.help{top:14px;right:14px;width:250px;font-size:11px}
+.bottom{left:50%;bottom:14px;transform:translateX(-50%);display:flex;flex-wrap:wrap;gap:8px;justify-content:center;width:max-content;max-width:calc(100vw - 24px)}
+button{background:#0b4771;color:#eff9ff;border:1px solid #4a9dd1;border-radius:7px;padding:8px 10px;font-weight:600;cursor:pointer}
+button.on{background:#08785f;border-color:#50e7bb}
+#message{width:100%;text-align:center}
+@media(max-width:680px){.help{display:none}}
+</style>
 </head>
 <body>
-  <div id="scene"></div>
-  <section class="panel top">
-    <h1>Telekinesis Lab</h1>
-    <div class="sub">VOCAL GLOVES V2 · MOTION INTERACTION PROTOTYPE</div>
-    <div class="status"><span id="dot" class="dot"></span><span id="connection">Waiting for glove telemetry</span></div>
-    <div class="stats">
-      <div class="stat"><small>Control X</small><strong id="xv">0.00</strong></div>
-      <div class="stat"><small>Control Y</small><strong id="yv">0.00</strong></div>
-      <div class="stat"><small>Control Z</small><strong id="zv">0.00</strong></div>
-    </div>
-  </section>
-  <aside class="panel help">
-    <b>Hand mapping</b><br>
-    Right wrist roll → X / left-right<br>
-    Right wrist pitch → Y / up-down<br>
-    <kbd>Q</kbd> / <kbd>E</kbd> → Z / depth<br><br>
-    <b>Interaction</b><br>
-    Press <kbd>M</kbd> or click Magnetic Field to attract the nearest object. Move your right wrist to carry it. Toggle again to release with momentum.<br><br>
-    <span style="color:#e9b86b">This is virtual 3D mapping, not measured physical XYZ position.</span>
-  </aside>
-  <div class="panel bottom">
-    <button id="magnet">Magnetic Field: OFF [M]</button>
-    <span id="message">Move wrists to move the control field</span>
-  </div>
-  <script type="module">
-    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+<section class="panel top">
+  <h1>Holographic Engine Lab</h1>
+  <div id="connection">No glove data: mouse is your hand</div>
+  <div id="readout"></div>
+</section>
+<aside class="panel help">
+  <b>Glove (right wrist)</b><br>
+  M: grab / release<br>
+  Roll and pitch while grabbing: turn the engine<br>
+  Release while moving: it keeps spinning<br>
+  Z: zoom mode, then tilt up or down<br>
+  X: explode / assemble parts<br>
+  V: engine view / object lab<br>
+  R: reset<br><br>
+  <b>Object lab</b><br>
+  Q/E: depth, J/L: rotate, +/-: scale<br><br>
+  <b>No glove</b><br>
+  Drag to grab and turn, scroll to zoom
+</aside>
+<div class="panel bottom">
+  <button id="grab">Grab [M]</button>
+  <button id="zoom">Zoom [Z]</button>
+  <button id="explode">Explode [X]</button>
+  <button id="view">Object lab [V]</button>
+  <button id="reset">Reset [R]</button>
+  <span id="message">Grab the engine and flick your wrist</span>
+</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const $=s=>document.querySelector(s), clamp=THREE.MathUtils.clamp, V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x020711);
+const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,120);
+camera.position.set(0,1.6,11);camera.lookAt(0,0,0);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
+document.body.prepend(renderer.domElement);
+scene.add(new THREE.AmbientLight(0x9dcaff,1.5));
+const light=new THREE.PointLight(0x48aaff,90,35);light.position.set(-4,5,6);scene.add(light);
+const grid=new THREE.GridHelper(28,42,0x1d5b83,0x102b45);grid.position.y=-3.1;scene.add(grid);
 
-    const host = document.querySelector('#scene');
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x050914);
-    scene.fog = new THREE.FogExp2(0x050914, 0.035);
-    const camera = new THREE.PerspectiveCamera(52, innerWidth / innerHeight, 0.1, 100);
-    camera.position.set(0, 2.4, 10.5);
-    camera.lookAt(0, 0, 0);
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-    renderer.setSize(innerWidth, innerHeight);
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    host.appendChild(renderer.domElement);
+/* Wireframe rocket engine */
+const engine=new THREE.Group(), parts=[];scene.add(engine);
+function part(geo,color,y,spread,x=0,z=0){
+  const g=new THREE.Group();
+  g.add(new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color,transparent:true,opacity:.07,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending})));
+  g.add(new THREE.LineSegments(new THREE.WireframeGeometry(geo),new THREE.LineBasicMaterial({color,transparent:true,opacity:.38,blending:THREE.AdditiveBlending})));
+  g.position.set(x,y,z);g.userData={home:g.position.clone(),spread};
+  engine.add(g);parts.push(g);
+}
+const nozzle=[[1.5,-2.3],[1.34,-1.8],[1.08,-1.2],[.76,-.65],[.46,-.2],[.34,.1]].map(p=>new THREE.Vector2(...p));
+part(new THREE.LatheGeometry(nozzle,40),0x38aaff,0,V(0,-1.2,0));
+part(new THREE.CylinderGeometry(.55,.34,.8,28,5,true),0x35e4c1,.5,V(0,0,0));
+part(new THREE.CylinderGeometry(.62,.62,.18,32),0xffb35c,.99,V(0,.7,0));
+part(new THREE.SphereGeometry(.5,24,12,0,Math.PI*2,0,Math.PI/2),0xb48aff,1.08,V(0,1.4,0));
+for(const [r,y] of [[1.36,-1.85],[.9,-.9],[.5,.15]]){
+  part(new THREE.TorusGeometry(r,.055,8,64).rotateX(Math.PI/2),0x65eaff,y,V(0,y*.5-.3,0));
+}
+for(const s of [-1,1]){
+  part(new THREE.CylinderGeometry(.27,.27,.75,18,3),0xff648b,.75,V(s*1.3,.2,0),s*.95);
+  const curve=new THREE.CatmullRomCurve3([V(s*.95,1.1,0),V(s*.8,1.65,.25),V(s*.2,1.7,.15),V(0,1.5,0)]);
+  part(new THREE.TubeGeometry(curve,32,.09,8),0x9de65a,0,V(s*.8,1.1,.5));
+  const feed=new THREE.CatmullRomCurve3([V(s*.95,.4,0),V(s*1.15,-.3,.3),V(s*.8,-.75,.45),V(s*.55,-.4,.2)]);
+  part(new THREE.TubeGeometry(feed,32,.07,8),0x9de65a,0,V(s*1.1,-.2,.7));
+}
+const pad=new THREE.Mesh(new THREE.RingGeometry(1.9,2,72),new THREE.MeshBasicMaterial({color:0x2aaeff,transparent:true,opacity:.35,side:THREE.DoubleSide}));
+pad.rotation.x=-Math.PI/2;pad.position.y=-3.05;scene.add(pad);
 
-    scene.add(new THREE.AmbientLight(0x91b7ff, 1.4));
-    const key = new THREE.PointLight(0x5caaff, 65, 30);
-    key.position.set(-4, 5, 6); scene.add(key);
-    const rim = new THREE.PointLight(0x4dffd1, 45, 25);
-    rim.position.set(5, -2, -4); scene.add(rim);
+/* Object lab */
+const lab=new THREE.Group();lab.visible=false;scene.add(lab);
+const shapes=[new THREE.IcosahedronGeometry(.62,1),new THREE.BoxGeometry(.88,.88,.88),new THREE.TorusKnotGeometry(.4,.13,100,12),
+  new THREE.OctahedronGeometry(.68),new THREE.SphereGeometry(.56,32,24),new THREE.TorusGeometry(.52,.16,16,48)];
+const colors=[0x38aaff,0x35e4c1,0xb48aff,0xffb35c,0xff648b,0x9de65a];
+const starts=[[-2.8,.5,0],[-1.3,-.9,-1],[.8,.9,-1.6],[2.7,-.5,.3],[1.5,1.8,1],[0,-1.7,-2]];
+const objects=shapes.map((g,i)=>{
+  const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:colors[i],metalness:.5,roughness:.25,emissive:colors[i],emissiveIntensity:.17}));
+  m.position.set(...starts[i]);m.userData={start:m.position.clone(),velocity:V()};lab.add(m);return m;
+});
 
-    const grid = new THREE.GridHelper(24, 36, 0x21466c, 0x12243b);
-    grid.position.y = -3.1; scene.add(grid);
-    const starsGeo = new THREE.BufferGeometry();
-    const starPositions = [];
-    for (let i = 0; i < 450; i++) starPositions.push((Math.random() - .5) * 35, (Math.random() - .5) * 22, (Math.random() - .5) * 24 - 5);
-    starsGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPositions, 3));
-    scene.add(new THREE.Points(starsGeo, new THREE.PointsMaterial({ color: 0x779ac7, size: .025 })));
+/* Hand cursor */
+const cursor=new THREE.Mesh(new THREE.TorusGeometry(.3,.025,10,48),new THREE.MeshBasicMaterial({color:0x65eaff}));scene.add(cursor);
 
-    const objects = [];
-    const materials = [0x4a9eff, 0x47e0c0, 0xb58aff, 0xffb45f, 0xff668c];
-    const geometries = [new THREE.IcosahedronGeometry(.58, 1), new THREE.BoxGeometry(.85, .85, .85), new THREE.TorusKnotGeometry(.38, .13, 100, 12), new THREE.OctahedronGeometry(.62, 0), new THREE.SphereGeometry(.55, 32, 24)];
-    const positions = [[-2.7, .4, 0], [-1.2, -.9, -1], [.8, .9, -1.7], [2.7, -.5, .4], [1.4, 1.8, 1]];
-    for (let i = 0; i < geometries.length; i++) {
-      const material = new THREE.MeshStandardMaterial({ color: materials[i], metalness: .48, roughness: .24, emissive: materials[i], emissiveIntensity: .12 });
-      const mesh = new THREE.Mesh(geometries[i], material);
-      mesh.position.set(...positions[i]);
-      mesh.userData.velocity = new THREE.Vector3();
-      mesh.userData.base = mesh.position.clone();
-      scene.add(mesh); objects.push(mesh);
-      const glow = new THREE.PointLight(materials[i], 2.5, 2.5);
-      mesh.add(glow);
+/* State */
+let motion={}, depth=0, grabbing=false, zooming=false, exploded=false, explode=0, held=null, selected=null, zoom=1;
+const hand=V(), previous=V(), velocity=V(), mouse=V(), spin={x:0,y:0};
+const say=t=>$('#message').textContent=t;
+const isFresh=()=>motion.connected&&motion.calibrated&&(motion.age_ms??9999)<500;
+function select(o){selected=o;objects.forEach(m=>m.material.emissiveIntensity=m===o?.45:.17);}
+function setGrab(on){
+  if(on===grabbing)return;
+  grabbing=on;if(on){zooming=false;spin.x=spin.y=0;}
+  if(lab.visible){
+    if(on){
+      held=objects.filter(o=>o.position.distanceTo(hand)<1.55).sort((a,b)=>a.position.distanceTo(hand)-b.position.distanceTo(hand))[0]||null;
+      if(held)select(held);
+      say(held?'Object captured':'Move closer to an object, then grab again');
+    }else{if(held)held.userData.velocity.copy(velocity);held=null;say('Released');}
+  }else say(on?'Grabbed: tilt your wrist to turn the engine':'Released');
+  sync();
+}
+function sync(){
+  $('#grab').classList.toggle('on',grabbing);$('#zoom').classList.toggle('on',zooming);
+  $('#explode').classList.toggle('on',exploded);
+  $('#view').textContent=lab.visible?'Engine view [V]':'Object lab [V]';
+}
+const actions={
+  grab:()=>setGrab(!grabbing),
+  zoom:()=>{setGrab(false);if(lab.visible)return say('Zoom works in engine view');zooming=!zooming;say(zooming?'Tilt up to enlarge, down to shrink':'Zoom locked');},
+  explode:()=>{if(lab.visible)return say('Explode works in engine view');exploded=!exploded;say(exploded?'Parts separated':'Parts assembled');},
+  view:()=>{setGrab(false);zooming=false;lab.visible=!lab.visible;engine.visible=pad.visible=!lab.visible;say(lab.visible?'Object lab':'Engine view');},
+  reset:()=>{
+    setGrab(false);zooming=exploded=false;zoom=1;depth=0;spin.x=spin.y=0;engine.rotation.set(0,0,0);
+    objects.forEach(o=>{o.position.copy(o.userData.start);o.rotation.set(0,0,0);o.scale.setScalar(1);o.userData.velocity.set(0,0,0);});
+    select(null);say('Scene reset');
+  }
+};
+for(const name in actions)$('#'+name).onclick=e=>{actions[name]();sync();e.currentTarget.blur();};
+addEventListener('keydown',e=>{
+  const k=e.key.toLowerCase(), name={m:'grab',z:'zoom',x:'explode',v:'view',r:'reset'}[k];
+  if(name&&!e.repeat){actions[name]();sync();}
+  if(k===' '){e.preventDefault();setGrab(false);}
+  if(k==='q')depth=clamp(depth-.25,-2.8,2.8);
+  if(k==='e')depth=clamp(depth+.25,-2.8,2.8);
+  if(!selected||!lab.visible)return;
+  if(k==='j')selected.rotation.y-=.12;
+  if(k==='l')selected.rotation.y+=.12;
+  if(k==='+'||k==='=')selected.scale.multiplyScalar(1.08);
+  if(k==='-')selected.scale.multiplyScalar(.92);
+});
+
+/* Mouse and touch */
+const canvas=renderer.domElement, ray=new THREE.Raycaster();
+function point(e){
+  const n=new THREE.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);
+  mouse.set(n.x*4.2,n.y*2.6,0);return n;
+}
+canvas.onpointerdown=e=>{
+  const n=point(e);canvas.setPointerCapture(e.pointerId);
+  if(lab.visible){ray.setFromCamera(n,camera);const hit=ray.intersectObjects(objects)[0];if(hit)select(hit.object);}
+  if(!isFresh()){hand.copy(mouse);previous.copy(mouse);}
+  setGrab(true);
+};
+canvas.onpointermove=point;
+canvas.onpointerup=canvas.onpointercancel=()=>setGrab(false);
+canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.4,2.2);},{passive:false});
+
+/* Glove bridge */
+function connect(){
+  if(!location.host)return; // opened as a local file: mouse only
+  const ws=new WebSocket(`${location.protocol==='https:'?'wss':'ws'}://${location.host}/ws`);
+  ws.onmessage=e=>{try{motion=JSON.parse(e.data);}catch(err){console.warn('Invalid motion frame',err);}};
+  ws.onclose=()=>{motion={};setTimeout(connect,1200);};
+}
+connect();
+
+let last=performance.now();
+function animate(now){
+  requestAnimationFrame(animate);
+  const dt=clamp((now-last)/1000,.001,.05);last=now;
+  const fresh=isFresh();
+  const goal=fresh?V(clamp((motion.right_roll||0)/32,-1,1)*4.2,clamp((motion.right_pitch||0)/32,-1,1)*2.6,depth):V(mouse.x,mouse.y,depth);
+  previous.copy(hand);
+  hand.lerp(goal,1-Math.exp(-dt*10));cursor.position.copy(hand);
+  velocity.copy(hand).sub(previous).divideScalar(dt);
+  const dx=hand.x-previous.x, dy=hand.y-previous.y;
+
+  if(!lab.visible){
+    if(grabbing){
+      engine.rotation.y+=dx*.9;engine.rotation.x-=dy*.7;
+      spin.y=velocity.x*.9;spin.x=-velocity.y*.7;
+    }else{
+      engine.rotation.y+=(spin.y+.15)*dt;engine.rotation.x+=spin.x*dt;
+      const drag=Math.exp(-1.5*dt);spin.x*=drag;spin.y*=drag;
     }
-
-    const cursor = new THREE.Group();
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(.48, .025, 12, 64), new THREE.MeshBasicMaterial({ color: 0x66e7ff }));
-    ring.rotation.x = Math.PI / 2; cursor.add(ring);
-    const core = new THREE.Mesh(new THREE.SphereGeometry(.09, 20, 16), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-    cursor.add(core);
-    const aura = new THREE.Mesh(new THREE.SphereGeometry(.72, 24, 16), new THREE.MeshBasicMaterial({ color: 0x37baff, transparent: true, opacity: .07, wireframe: true }));
-    cursor.add(aura); scene.add(cursor);
-
-    let motion = { connected: false, calibrated: false, left_roll: 0, left_pitch: 0, right_roll: 0, right_pitch: 0 };
-    let target = new THREE.Vector3();
-    let held = null;
-    let magnetic = false;
-    let previousTarget = new THREE.Vector3();
-    let depthOffset = 0;
-    let lastTime = performance.now();
-
-    function setMagnetic(next) {
-      magnetic = next;
-      document.querySelector('#magnet').classList.toggle('active', magnetic);
-      document.querySelector('#magnet').textContent = `Magnetic Field: ${magnetic ? 'ON' : 'OFF'} [M]`;
-      const message = document.querySelector('#message');
-      if (magnetic && !held) {
-        let nearest = null, distance = 1.35;
-        for (const object of objects) {
-          const d = object.position.distanceTo(target);
-          if (d < distance) { nearest = object; distance = d; }
-        }
-        if (nearest) { held = nearest; message.textContent = 'Object captured — move your wrists'; }
-        else message.textContent = 'No object in range — move the field closer';
-      } else if (!magnetic && held) {
-        held.userData.velocity.copy(target).sub(previousTarget).multiplyScalar(18);
-        held = null; message.textContent = 'Object released';
-      } else if (!magnetic) message.textContent = 'Move wrists to move the control field';
-      aura.material.opacity = magnetic ? .2 : .07;
-      ring.material.color.set(magnetic ? 0x54ffc7 : 0x66e7ff);
-    }
-
-    document.querySelector('#magnet').addEventListener('click', () => setMagnetic(!magnetic));
-    addEventListener('keydown', event => {
-      const key = event.key.toLowerCase();
-      if (key === 'm' && !event.repeat) setMagnetic(!magnetic);
-      if (key === 'q') depthOffset = THREE.MathUtils.clamp(depthOffset - 0.25, -2.6, 2.6);
-      if (key === 'e') depthOffset = THREE.MathUtils.clamp(depthOffset + 0.25, -2.6, 2.6);
-    });
-
-    function connect() {
-      const protocol = location.protocol === 'https:' ? 'wss' : 'ws';
-      const socket = new WebSocket(`${protocol}://${location.host}/ws`);
-      socket.onmessage = event => { try { motion = JSON.parse(event.data); } catch {} };
-      socket.onclose = () => setTimeout(connect, 1200);
-      socket.onerror = () => socket.close();
-    }
-    connect();
-
-    function animate(now) {
-      requestAnimationFrame(animate);
-      const dt = Math.min((now - lastTime) / 1000, .05); lastTime = now;
-      const connected = motion.connected && motion.calibrated && (motion.age_ms ?? 9999) < 500;
-      document.querySelector('#dot').classList.toggle('live', connected);
-      document.querySelector('#connection').textContent = connected ? 'Gloves connected · calibrated' : (motion.connected ? 'Calibrating / waiting for stable data' : 'No live glove data · start bridge in demo mode');
-
-      const desired = new THREE.Vector3(
-        THREE.MathUtils.clamp(motion.right_roll / 32, -1, 1) * 4.2,
-        THREE.MathUtils.clamp(motion.right_pitch / 32, -1, 1) * 2.6,
-        depthOffset
-      );
-      target.lerp(desired, 1 - Math.exp(-dt * 8));
-      cursor.position.copy(target);
-      document.querySelector('#xv').textContent = target.x.toFixed(2);
-      document.querySelector('#yv').textContent = target.y.toFixed(2);
-      document.querySelector('#zv').textContent = target.z.toFixed(2);
-
-      for (const object of objects) {
-        if (object === held) {
-          object.position.lerp(target, 1 - Math.exp(-dt * 11));
-          object.userData.velocity.set(0, 0, 0);
-        } else {
-          object.position.addScaledVector(object.userData.velocity, dt);
-          object.userData.velocity.multiplyScalar(Math.exp(-2.2 * dt));
-          object.rotation.x += dt * .18;
-          object.rotation.y += dt * .28;
-        }
-      }
-      previousTarget.copy(target);
-      renderer.render(scene, camera);
-    }
-    requestAnimationFrame(animate);
-    addEventListener('resize', () => {
-      camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight);
-    });
-  </script>
+    if(zooming)zoom=clamp(zoom*Math.exp(hand.y*dt*.4),.4,2.2);
+  }
+  engine.scale.setScalar(THREE.MathUtils.lerp(engine.scale.x,zoom,1-Math.exp(-dt*10)));
+  explode=THREE.MathUtils.lerp(explode,exploded?1:0,1-Math.exp(-dt*5));
+  parts.forEach(p=>p.position.copy(p.userData.home).addScaledVector(p.userData.spread,explode));
+  objects.forEach(o=>{
+    if(o===held)o.position.lerp(hand,1-Math.exp(-dt*12));
+    else{o.position.addScaledVector(o.userData.velocity,dt);o.userData.velocity.multiplyScalar(Math.exp(-2.4*dt));}
+    if(o!==selected)o.rotation.y+=dt*.2;
+  });
+  cursor.material.color.set(grabbing?0x52ffc8:0x65eaff);
+  cursor.scale.setScalar(grabbing?.7:1);
+  $('#connection').textContent=fresh?'Glove live':motion.connected?'Waiting for calibrated motion':'No glove data: mouse is your hand';
+  $('#readout').textContent=`X ${hand.x.toFixed(2)}  Y ${hand.y.toFixed(2)}  Z ${hand.z.toFixed(2)}  Zoom ${zoom.toFixed(2)}`;
+  renderer.render(scene,camera);
+}
+requestAnimationFrame(animate);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+</script>
 </body>
 </html>
