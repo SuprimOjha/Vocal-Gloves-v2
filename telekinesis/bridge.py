@@ -145,9 +145,20 @@ def create_app(state: MotionState) -> FastAPI:
     async def index() -> FileResponse:
         return FileResponse(INDEX)
 
+    # Serve the standalone glove-controlled racing game.
+    # Keep aliases so both trailing-slash and short game URLs work.
     @app.get("/racing")
+    @app.get("/racing/")
+    @app.get("/game")
     async def racing() -> FileResponse:
-        return FileResponse(ROOT / "racing.html")
+        racing_page = ROOT / "racing.html"
+        if not racing_page.is_file():
+            from fastapi import HTTPException
+            raise HTTPException(
+                status_code=404,
+                detail="racing.html is missing from the telekinesis folder",
+            )
+        return FileResponse(racing_page, media_type="text/html")
 
     @app.get("/health")
     async def health() -> dict[str, Any]:
