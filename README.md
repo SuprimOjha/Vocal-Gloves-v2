@@ -1,214 +1,370 @@
-# Vocal Gloves V2 — Motion-Controlled Gaming
+# VOCAL GLOVES V2
+### A Wireless Gesture-Controlled Human–Computer Interaction System
 
-Vocal Gloves V2 adds a PC gaming mode to the two-glove MPU6050 + nRF24L01 hardware. The Arduino transmitters stream wrist orientation to a USB receiver, and the Python application maps those movements to a virtual Xbox 360 controller for games such as Forza Horizon.
+Vocal Gloves V2 is a wearable motion-based interaction project that translates hand movements into digital commands. It combines embedded electronics, wireless communication, Python, and a browser-based interface to demonstrate an alternative way of interacting with computers.
 
-This is an experimental controller. It has not yet been tested on your physical hardware; tune and validate it before relying on it in-game.
+Our current demonstration is a glove-controlled car racing simulation in which the user steers a virtual car using movements of their right wrist.
 
-## System architecture
+> **Project status:** Working prototype — right-hand motion-controlled racing demonstration.
 
-\`\`\`text
-LEFT GLOVE                                  RIGHT GLOVE
-Arduino Nano                               Arduino Nano
-MPU6050                                    MPU6050
-nRF24L01                                   nRF24L01
-    \\                                          /
-     \\----------- 2.4 GHz nRF24L01 ----------/
-                         |
-                         v
-                  RECEIVER NANO
-                  nRF24L01 module
-                         |
-                       USB
-                         |
-                         v
-                Python game bridge
-                         |
-               Virtual Xbox controller
-                         |
-                         v
-                    Forza Horizon
-\`\`\`
+---
 
-## Repository structure
+## 1. Project Overview
 
-- \`firmware/left_glove/left_glove_v2.ino\` — left glove sensor, calibration and transmitter.
-- \`firmware/right_glove/right_glove_v2.ino\` — right glove sensor, calibration and transmitter.
-- \`firmware/receiver/receiver_v2.ino\` — USB receiver; emits JSON telemetry.
-- \`vocal_gloves_game.py\` — Python serial-to-Xbox controller bridge.
-- \`requirements.txt\` — Python dependencies.
-- \`config.example.json\` — example tuning values.
-- \`protocol/example_motion.jsonl\` — sample receiver data.
+Traditional computer games depend on keyboards, mice, and physical controllers. Vocal Gloves explores another approach: using natural hand movements as an input method.
 
-## Hardware and wiring
+The system captures wrist movement using an MPU6050 motion sensor, processes the sensor readings through an Arduino Nano, and transmits the information wirelessly to a receiver. A Python application receives the data and forwards it to a browser-based application.
 
-The firmware retains the original project's pin assignments.
+The racing simulation converts those movements into steering and speed-control commands.
 
-### Each glove (Arduino Nano)
+### Main objectives
 
-| Module | Module pin | Nano pin |
-|---|---|---|
-| MPU6050 | VCC | 5V only if your breakout board supports 5V; otherwise 3.3V |
-| MPU6050 | GND | GND |
-| MPU6050 | SDA | A4 |
-| MPU6050 | SCL | A5 |
-| nRF24L01 | VCC | **3.3V regulated supply** |
-| nRF24L01 | GND | GND |
-| nRF24L01 | CE | D9 |
-| nRF24L01 | CSN/CS | D10 |
-| nRF24L01 | SCK | D13 |
-| nRF24L01 | MOSI | D11 |
-| nRF24L01 | MISO | D12 |
+- Build a wearable gesture-based input device.
+- Capture hand orientation and motion using an IMU sensor.
+- Establish wireless communication between the glove and computer.
+- Process real-time motion data using Python.
+- Control an interactive racing simulation without a conventional game controller.
+- Explore alternative human-computer interaction methods.
 
-Additional left glove controls:
+---
 
-| Component | Nano pin |
+## 2. Hardware Components
+
+| Component | Purpose |
 |---|---|
-| Enable/disable button | D4 to GND (internal pull-up enabled) |
-| Status LED | D3 |
+| Arduino Nano | Microcontroller for reading and processing sensor data |
+| MPU6050 | Six-axis accelerometer and gyroscope for motion sensing |
+| nRF24L01 | Wireless communication between transmitter and receiver |
+| Receiver Arduino Nano | Receives wireless motion data and forwards it to the computer |
+| USB connection | Serial communication between receiver and computer |
+| Glove | Wearable platform for the motion sensor and electronics |
 
-The right glove's D4 button is retained as an input pin for hardware compatibility but is not used in gaming mode.
+### Motion sensor
 
-### Receiver (Arduino Nano)
+The MPU6050 combines:
+- Three-axis accelerometer.
+- Three-axis gyroscope.
 
-| nRF24L01 pin | Nano pin |
+It provides motion and orientation-related measurements along three axes.
+
+These measurements are used to determine how the user's wrist moves.
+
+### Wireless communication
+
+The nRF24L01 modules establish the wireless connection between the glove and the receiver. This removes the need for a direct cable between the wearable glove and the computer.
+
+---
+
+## 3. System Architecture
+
+The project uses a hardware-to-software communication pipeline.
+
+```text
+        RIGHT-HAND GLOVE
+              |
+          MPU6050
+              |
+        Arduino Nano
+              |
+          nRF24L01
+              |
+       WIRELESS LINK
+              |
+          nRF24L01
+              |
+        Receiver Nano
+              |
+        USB Serial
+              |
+        PYTHON BRIDGE
+              |
+          FastAPI
+              |
+          WebSocket
+              |
+       BROWSER APPLICATION
+              |
+       RACING SIMULATION
+```
+
+### Data flow
+
+1. The MPU6050 captures wrist motion.
+2. The transmitter Arduino reads and processes the sensor information.
+3. The nRF24L01 sends the motion data wirelessly.
+4. The receiver Arduino receives the transmitted information.
+5. The receiver sends the data to the computer through USB serial communication.
+6. The Python bridge reads the serial data.
+7. FastAPI and WebSockets make the latest motion state available to the browser.
+8. The racing application uses the motion values to control the virtual car.
+
+---
+
+## 4. Software Technologies
+
+| Technology | Role |
 |---|---|
-| VCC | **3.3V regulated supply** |
-| GND | GND |
-| CE | D9 |
-| CSN/CS | D10 |
-| SCK | D13 |
-| MOSI | D11 |
-| MISO | D12 |
+| C/C++ | Embedded programming for Arduino |
+| Arduino | Microcontroller development |
+| Python | Hardware-to-application communication bridge |
+| FastAPI | Python web application framework |
+| WebSockets | Real-time communication with the browser |
+| HTML | Racing interface structure |
+| CSS | Interface styling |
+| JavaScript | Game logic and motion-based controls |
+| Canvas | Browser-based game rendering |
 
-Connect the receiver Nano to the PC using USB. The receiver gaming firmware does not use the DFPlayer Mini or SD card.
+---
 
-**Power warning:** Never power an nRF24L01 directly from 5V. Use a stable 3.3V regulator with adequate peak current and a 10–47 µF capacitor close to the radio's VCC/GND pins. Keep wiring short. All grounds in each glove must be common. Check the voltage requirements of your specific MPU6050 breakout board before powering it.
+## 5. Racing Simulation
 
-## Arduino IDE setup and upload
+The racing simulation is our first practical demonstration of the Vocal Gloves interaction system.
 
-1. Install the Arduino IDE.
-2. In Library Manager, install **RF24 by TMRh20**.
-3. Select the correct Nano board and processor/bootloader option for your particular Nano.
-4. Connect only the left glove Nano by USB.
-5. Open \`firmware/left_glove/left_glove_v2.ino\`, select its COM port and upload.
-6. Connect the right glove Nano and upload \`firmware/right_glove/right_glove_v2.ino\`.
-7. Connect the receiver Nano and upload \`firmware/receiver/receiver_v2.ino\`.
-8. Power both gloves and receiver. Keep each glove still in its natural neutral position during its startup calibration.
+It is served as a standalone browser page through the Python application.
 
-Each glove calibrates independently. Avoid moving the glove for the short calibration period after powering it on.
+### Gesture controls
 
-## Radio protocol
-
-The transmitters send a compact 7-byte binary packet:
-
-| Field | Type | Description |
-|---|---|---|
-| type | uint8 | 1 = motion, 2 = left master state |
-| handID | uint8 | 1 = left, 2 = right |
-| sequence | uint8 | Per-transmitter packet counter |
-| pitchCentiDeg | int16 | Pitch in hundredths of a degree |
-| rollCentiDeg | int16 | Roll in hundredths of a degree |
-
-The left and right transmitters use the same radio address, channel 100, 250 kbps data rate and RF24 library. Their nominal 50 Hz transmission schedules are staggered by 10 ms to reduce packet collisions. The receiver sends a new serial frame at up to 50 Hz when it has recent data from both gloves.
-
-## USB serial protocol
-
-The receiver emits one JSON object per line at 115200 baud:
-
-\`\`\`json
-{"type":"motion","left":{"roll":0.8,"pitch":-3.2},"right":{"roll":12.5,"pitch":1.1}}
-\`\`\`
-
-The angles are absolute orientation values in degrees. The Python bridge collects a neutral baseline at startup and subtracts it.
-
-The receiver emits no startup banners or debug messages on USB serial, because the Python program expects JSON lines only. If either glove stops sending or the left master switch disables gaming, the receiver stops producing motion frames. The Python timeout then releases all virtual controller inputs.
-
-## Python installation (Windows)
-
-1. Install Python 3.10 or newer.
-2. Install the ViGEmBus driver from [Nefarius ViGEmBus releases](https://github.com/nefarius/ViGEmBus/releases). \`vgamepad\` uses this driver to create an Xbox 360 virtual controller.
-3. Clone the repository and open PowerShell in its folder.
-4. Install dependencies:
-
-\`\`\`powershell
-py -m pip install -r requirements.txt
-\`\`\`
-
-5. Connect the receiver Nano to USB. Close Arduino Serial Monitor and any other program using the receiver COM port.
-
-List serial ports:
-
-\`\`\`powershell
-py vocal_gloves_game.py --list-ports
-\`\`\`
-
-First test the data without gamepad output:
-
-\`\`\`powershell
-py vocal_gloves_game.py --port COM5 --monitor-only
-\`\`\`
-
-Replace \`COM5\` with your receiver's actual port. Once the monitor values respond correctly to hand movement, start the controller:
-
-\`\`\`powershell
-py vocal_gloves_game.py --port COM5
-\`\`\`
-
-Keep both gloves in the intended neutral driving pose during the two-second calibration at startup.
-
-## Default game controls
-
-| Movement | Virtual Xbox input |
+| Hand movement | Game response |
 |---|---|
-| Right wrist roll left/right | Left stick steering |
-| Left wrist pitch forward | Right trigger (accelerator) |
-| Left wrist pitch backward | Left trigger (brake) |
-| Left wrist roll past threshold | A button (handbrake) |
+| Wrist movement to the left | Steer left |
+| Wrist movement to the right | Steer right |
+| Configured forward/backward wrist tilt | Speed response, including acceleration or braking |
 
-The exact direction depends on the sensor's orientation and how the gloves are worn. Use the inversion options if needed:
+The exact response depends on the motion mapping implemented in the game.
 
-\`\`\`powershell
-py vocal_gloves_game.py --port COM5 --steer-invert
-py vocal_gloves_game.py --port COM5 --throttle-invert
-py vocal_gloves_game.py --port COM5 --deadzone 0.06
-\`\`\`
+### Game features
 
-Press Ctrl+C to stop the bridge. It releases the virtual controller inputs on exit. The 200 ms telemetry timeout also releases inputs if data stops arriving.
+- Real-time glove-based steering.
+- Motion-based speed control.
+- Keyboard controls as an alternative input method.
+- Racing track and obstacles.
+- Speed and distance information.
+- Lap progression.
+- Pause and restart functionality.
 
-## Troubleshooting
+The racing simulation demonstrates how sensor measurements can be transformed into interactive digital actions.
 
-- **MPU6050 not detected:** check SDA=A4, SCL=A5, common ground and the breakout board's supply voltage.
-- **nRF24L01 not detected / packets missing:** verify CE=D9, CSN=D10, SPI pins, 3.3V supply and local decoupling capacitor. Do not use 5V on the radio.
-- **Receiver gets no frames:** check all radios use channel 100, 250 kbps, the same address and RF24 packet structure. Keep the radios away from USB 3.0 noise and test at short range first.
-- **Python calibration fails:** both transmitters must be powered and the receiver must be receiving fresh packets from both gloves. Use \`--monitor-only\` to diagnose.
-- **No Xbox controller appears:** confirm ViGEmBus is installed and restart Windows.
-- **Wrong steering/pedal direction:** use the inversion options.
-- **Unstable values:** secure the MPU6050 firmly, recalibrate while motionless, and adjust smoothing/deadzone in the Python options.
+---
 
-## Limitations and safety
+## 6. Project Structure
 
-- The MPU6050 measures wrist orientation, not finger bending or actual pedal force.
-- Accelerometer readings can be affected by rapid linear acceleration; the complementary filter reduces some noise/drift but is not perfect.
-- nRF24 packets can be lost due to interference, power instability or collisions. The receiver and Python timeout are designed to fail neutral rather than hold an input indefinitely.
-- 100% accuracy cannot be guaranteed. Test steering response, packet loss, latency and neutral stability on your actual build.
-- This is a game controller only. Never use it to control a real vehicle.
+The relevant project files include:
+
+```text
+Vocal-Gloves-v2/
+│
+├── firmware/
+│   └── right_glove/
+│       └── right_glove/
+│           └── ...
+│
+├── telekinesis/
+│   ├── bridge.py
+│   ├── index.html
+│   ├── racing.html
+│   ├── requirements.txt
+│   └── test_bridge.py
+│
+├── vocal_gloves_game.py
+│
+└── README.md
+```
+
+**Important files:**
+
+- `firmware/`: Embedded firmware for the glove hardware.
+- `telekinesis/bridge.py`: Python communication server and browser routes.
+- `telekinesis/index.html`: Existing main interface.
+- `telekinesis/racing.html`: Standalone racing simulation.
+- `telekinesis/requirements.txt`: Python dependencies.
+- `telekinesis/test_bridge.py`: Bridge-related testing.
+- `vocal_gloves_game.py`: Additional game application code.
+
+The racing simulation is separate from the existing main interface. The existing `index.html` is not required to be modified to run the racing game.
+
+---
+
+## 7. Installation and Setup
+
+### Requirements
+
+- Windows, Linux, or macOS computer.
+- Python installed.
+- Arduino IDE or PlatformIO for firmware development.
+- Required Arduino hardware.
+- USB data cable for the receiver.
+- Browser with WebSocket support.
+
+### Step 1 — Clone the repository
+
+```bash
+git clone https://github.com/SuprimOjha/Vocal-Gloves-v2.git
+cd Vocal-Gloves-v2
+```
+
+### Step 2 — Create a Python virtual environment
+
+Windows PowerShell:
+
+```powershell
+python -m venv .venv
+```
+
+Activate it:
+
+```powershell
+.venv\Scripts\Activate.ps1
+```
+
+If PowerShell blocks activation:
+
+```powershell
+Set-ExecutionPolicy -Scope Process RemoteSigned
+.venv\Scripts\Activate.ps1
+```
+
+### Step 3 — Install Python dependencies
+
+```powershell
+pip install -r telekinesis\requirements.txt
+```
+
+### Step 4 — Connect the hardware
+
+1. Upload the appropriate firmware to the glove transmitter.
+2. Upload the receiver firmware to the receiver Arduino.
+3. Connect the receiver to the computer using USB.
+4. Identify the receiver's serial port.
+
+To list available PlatformIO devices:
+
+```powershell
+pio device list
+```
+
+Replace `COM7` in the next command with the actual receiver port on your computer.
+
+### Step 5 — Start the Python bridge
+
+```powershell
+python telekinesis\bridge.py --port COM7
+```
+
+The server should display its local address:
+
+```text
+Telekinesis interface: http://127.0.0.1:8765
+Press Ctrl+C to stop.
+```
+
+### Step 6 — Open the racing simulation
+
+Open this address in your browser:
+
+```text
+http://127.0.0.1:8765/racing
+```
+
+The game should load and receive motion data through the bridge.
+
+---
+
+## 8. Motion Data Communication
+
+The receiver communicates motion information to the Python application using serial data.
+
+An example of the expected JSON message format is:
+
+```json
+{
+  "type": "motion",
+  "left": {
+    "roll": 0.00,
+    "pitch": 0.00
+  },
+  "right": {
+    "roll": 12.50,
+    "pitch": 8.20
+  }
+}
+```
+
+The Python bridge parses the incoming information and exposes the right-hand motion values to the browser.
+
+The browser application uses the latest received values to update the game controls.
+
+The bridge maintains a real-time communication connection using WebSockets, allowing the game to react to incoming sensor updates without repeatedly refreshing the page.
+
+---
+
+## 9. Why This Project Matters
+
+Vocal Gloves explores a different approach to human-computer interaction.
+
+Instead of relying exclusively on conventional input devices, it demonstrates how wearable sensors can translate physical movement into digital commands.
+
+Potential application areas include:
+
+- Gesture-controlled gaming.
+- Interactive simulations.
+- Robotics interfaces.
+- Experimental virtual and augmented reality controls.
+- Alternative computer input systems.
+- Research into wearable human-computer interaction.
+
+These are potential future applications, not claims that every application is already implemented.
+
+---
+
+## 10. Current Limitations
+
+The current prototype is an early-stage gesture-control system.
+
+Its limitations include:
+
+- The current racing demonstration uses one hand.
+- The system primarily relies on wrist orientation and motion.
+- It does not currently provide full finger-level gesture recognition.
+- Sensor calibration and drift can affect control consistency.
+- Wireless communication and serial processing can introduce latency.
+- The racing simulation is a demonstration environment rather than a complete commercial game.
+
+---
+
+## 11. Future Development
+
+Our planned improvements include:
+
+1. **Improved calibration:** More consistent control across different users and hand positions.
+2. **Advanced gesture recognition:** Recognizing more complex hand movements.
+3. **Machine learning:** Exploring trained models for classifying motion patterns.
+4. **Dual-hand interaction:** Combining left- and right-hand inputs.
+5. **Expanded applications:** Testing the system with additional simulations and robotic interfaces.
+6. **Performance improvements:** Reducing communication latency and improving responsiveness.
+7. **Hardware optimization:** Improving the wearable design, portability, and power management.
+
+---
+
+## 12. Project Philosophy
+
+We believe computers should provide more natural ways for humans to interact with digital environments.
+
+Vocal Gloves is our attempt to explore that idea through wearable electronics, wireless communication, and real-time software.
+
+The racing simulation is our first working demonstration, but the underlying technology is designed to explore possibilities beyond gaming.
+
+---
+
+## 13. Authors and Contributors
+
+**Project:** Vocal Gloves V2
+
+**Repository:** [SuprimOjha/Vocal-Gloves-v2](https://github.com/SuprimOjha/Vocal-Gloves-v2)
+
+Developed as a wearable gesture-based human-computer interaction prototype.
+
+---
 
 ## License
 
-No license has been selected yet. Add a license before redistributing this project.
-
-
-## Telekinesis Lab (single right-glove control)
-
-The `telekinesis/` folder is a standalone HTML + Python application. It does **not** contain a Node.js/Vite project or a `package.json`; do not run `npm install` or `npm run dev` there.
-
-From the repository root in PowerShell:
-
-```powershell
-py -m pip install -r telekinesis/requirements.txt
-py telekinesis/bridge.py --demo
-```
-
-Open http://127.0.0.1:8765. For real hardware, use `py telekinesis/bridge.py --list-ports`, then start it with `py telekinesis/bridge.py --port COM5` (replace COM5 with the receiver's port). See [telekinesis/README.md](telekinesis/README.md) for the complete instructions and controls.
-
-The 3D scene uses right wrist roll and pitch; Q/E adjust depth and M toggles magnetic capture. The updated receiver firmware supports right-glove-only telemetry for this mode; the left glove remains available for two-glove racing.
+Add your chosen open-source license here before distributing the project publicly.
