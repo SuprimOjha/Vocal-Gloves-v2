@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vocal Gloves — Neon Circuit</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,system-ui,Segoe UI,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:#030812;color:#eaf6ff;overflow:hidden}
+canvas{display:block;width:100vw;height:100vh}
+.hud{position:fixed;background:#061426d9;border:1px solid #1c5275;border-radius:12px;padding:12px 15px;backdrop-filter:blur(12px);box-shadow:0 8px 35px #0008}
+.brand{top:16px;left:16px;min-width:220px}
+.stats{top:16px;right:16px;display:flex;gap:18px;text-align:right}
+.controls{left:16px;bottom:16px;max-width:310px;font-size:12px;line-height:1.65;color:#b7d0e5}
+.status{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:#9bbbd3}
+.dot{width:8px;height:8px;border-radius:50%;background:#f5b84b;box-shadow:0 0 12px currentColor}
+.dot.live{background:#38efb0}
+h1{font-size:16px;margin:0 0 5px;letter-spacing:.08em}
+.metric{font-size:11px;color:#80a9c7;text-transform:uppercase;letter-spacing:.12em}
+.value{font-size:24px;font-weight:750;font-variant-numeric:tabular-nums}
+.unit{font-size:11px;color:#80a9c7}
+button{background:#0b4771;color:#eff9ff;border:1px solid #4a9dd1;border-radius:7px;padding:8px 11px;font-weight:650;cursor:pointer;margin:5px 4px 0 0}
+button:hover{background:#12628e}
+#banner{position:fixed;inset:0;display:grid;place-items:center;background:#020711b8;backdrop-filter:blur(5px)}
+.card{width:min(440px,calc(100vw - 32px));padding:26px;background:#07182b;border:1px solid #28719a;border-radius:16px;text-align:center;box-shadow:0 20px 90px #000b}
+.card h2{font-size:27px;margin:0 0 8px}
+.card p{color:#a8c3d9;line-height:1.6;font-size:14px}
+#start{font-size:15px;padding:12px 22px;background:#087b70;border-color:#41e7c4}
+@media(max-width:650px){.stats{top:auto;bottom:16px;right:12px;gap:9px}.stats .value{font-size:18px}.brand{left:12px;top:12px}.controls{display:none}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<section class="hud brand"><h1>VOCAL GLOVES / NEON CIRCUIT</h1><div class="status"><span id="dot" class="dot"></span><span id="connection">Connecting to glove bridge…</span></div><div class="metric" style="margin-top:8px">RIGHT HAND CONTROL</div><div id="steer" style="font-size:13px;color:#cce8fb">Steering: centered</div></section>
+<section class="hud stats">
+ <div><div class="metric">Speed</div><div class="value" id="speed">0</div><div class="unit">km/h</div></div>
+ <div><div class="metric">Lap</div><div class="value" id="lap">1/3</div><div class="unit" id="lapTime">00:00.0</div></div>
+ <div><div class="metric">Distance</div><div class="value" id="distance">0</div><div class="unit">m</div></div>
+</section>
+<section class="hud controls"><b>RIGHT GLOVE</b><br>Wrist roll: steer left / right<br>Wrist pitch: throttle / brake<br><b>KEYBOARD BACKUP</b><br>← → steer · ↑ accelerate · ↓ brake<br>Space pause · R restart<br><button id="pause">Pause [Space]</button><button id="restart">Restart [R]</button></section>
+<div id="banner"><div class="card"><h2>NEON CIRCUIT</h2><p>Drive the race car with your right Vocal Glove. Tilt your wrist left and right to steer, and pitch forward to accelerate. Keyboard controls are available as a backup.</p><p style="font-size:12px">This is a browser-based arcade simulation. Start when your bridge is running, or use keyboard controls.</p><button id="start">START RACE</button></div></div>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const $=id=>document.getElementById(id);
+let W=innerWidth,H=innerHeight,dpr=Math.min(devicePixelRatio||1,2);
+function resize(){W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
+addEventListener('resize',resize);resize();
+let motion={},ws,playing=false,finished=false,paused=false;
+let steer=0,speed=0,position=0,distance=0,lap=1,lapClock=0,totalClock=0,last=performance.now(),roadCurve=0,shake=0;
+const keys={left:false,right:false,up:false,down:false};
+const SEGMENTS=180,TRACK=SEGMENTS*180;
+const obstacles=[];
+for(let i=0;i<24;i++)obstacles.push({z:(i*TRACK/24+900)%TRACK,lane:(i%3-1)*.58,hit:false});
+function connect(){
+ const proto=location.protocol==='https:'?'wss':'ws';
+ try{ws=new WebSocket(proto+'://'+location.host+'/ws');
+ ws.onmessage=e=>{try{motion=JSON.parse(e.data)}catch{}};
+ ws.onopen=()=>{$('connection').textContent='Bridge connected';$('dot').classList.add('live')};
+ ws.onclose=()=>{$('connection').textContent='Bridge disconnected';$('dot').classList.remove('live');setTimeout(connect,1500)};
+ ws.onerror=()=>{$('connection').textContent='Bridge connection error';};
+ }catch{$('connection').textContent='Keyboard mode';}
+}
+if(location.protocol==='http:'||location.protocol==='https:')connect();else $('connection').textContent='Keyboard mode (open via bridge)';
+function fresh(){return motion.connected&&motion.calibrated&&(motion.age_ms??9999)<500}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+function key(e,on){const k=e.key.toLowerCase();if(k==='arrowleft'||k==='a')keys.left=on;if(k==='arrowright'||k==='d')keys.right=on;if(k==='arrowup'||k==='w')keys.up=on;if(k==='arrowdown'||k==='s')keys.down=on;if(k===' '&&on){e.preventDefault();togglePause()}if(k==='r'&&on)reset()}
+addEventListener('keydown',e=>key(e,true));addEventListener('keyup',e=>key(e,false));
+function start(){if(finished)reset();playing=true;paused=false;$('banner').style.display='none';last=performance.now()}
+function togglePause(){if(!playing)return;paused=!paused;$('banner').style.display=paused?'grid':'none';$('pause').textContent=paused?'Resume [Space]':'Pause [Space]'}
+function reset(){speed=0;position=0;distance=0;lap=1;lapClock=0;totalClock=0;steer=0;finished=false;playing=true;paused=false;obstacles.forEach(o=>o.hit=false);$('banner').style.display='none';$('lap').textContent='1/3';last=performance.now()}
+$('start').onclick=start;$('pause').onclick=togglePause;$('restart').onclick=reset;
+function poly(points,color){ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);for(let i=1;i<points.length;i++)ctx.lineTo(points[i][0],points[i][1]);ctx.closePath();ctx.fill()}
+function project(z,curve){const p=clamp(z/900,0,1),y=H*.43+(H*.96-H*.43)*p;const half=W*(.045+.39*p);const center=W/2+curve*p*p*W*.25;return{x:center,y,half,p}}
+function drawCar(){
+ const x=W/2+steer*W*.23,y=H*.82,scale=clamp(W/1000,.55,1.15);
+ ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
+ ctx.shadowColor='#18dfff';ctx.shadowBlur=24;
+ poly([[-38,30],[-31,-18],[-22,-43],[22,-43],[31,-18],[38,30]],'#08b8d6');
+ poly([[-23,-17],[-15,-38],[15,-38],[23,-17]],'#a7edff');
+ poly([[-27,22],[-24,-7],[-17,-12],[17,-12],[24,-7],[27,22]],'#08718d');
+ ctx.shadowBlur=0;poly([[-31,16],[-39,27],[-38,38],[-28,38],[-23,23]],'#07101b');poly([[31,16],[39,27],[38,38],[28,38],[23,23]],'#07101b');
+ poly([[-25,23],[-13,28],[13,28],[25,23],[20,33],[-20,33]],'#ffca65');
+ ctx.restore();
+}
+function draw(){
+ const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#071b34');sky.addColorStop(.5,'#0a3045');sky.addColorStop(1,'#07111e');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+ for(let i=0;i<55;i++){const x=(i*197.3)%W,y=(i*83.7)%(H*.4);ctx.fillStyle='rgba(130,205,255,.4)';ctx.fillRect(x,y,1.4,1.4)}
+ const horizon=H*.43;ctx.fillStyle='#0a352e';ctx.fillRect(0,horizon,W,H-horizon);
+ const curve=Math.sin(position/5000)*.65+Math.sin(position/2100)*.18;
+ for(let i=0;i<36;i++){
+  const z=1-i/36,near=project(z*900,curve),far=project(Math.max(0,z*900-900/36),curve);
+  const stripe=(Math.floor((position/180)+i)%2)===0;
+  poly([[near.x-near.half*1.17,near.y],[near.x+near.half*1.17,near.y],[far.x+far.half*1.17,far.y],[far.x-far.half*1.17,far.y]],stripe?'#e4edf2':'#b9d4df');
+  poly([[near.x-near.half,near.y],[near.x+near.half,near.y],[far.x+far.half,far.y],[far.x-far.half,far.y]],stripe?'#253344':'#29394a');
+  for(let lane=-1;lane<=1;lane+=2){const nx=near.x+lane*near.half/3,fx=far.x+lane*far.half/3;poly([[nx-2*near.p,near.y],[nx+2*near.p,near.y],[fx+1*far.p,far.y],[fx-1*far.p,far.y]],'#a4d8df')}
+  if(stripe){poly([[near.x-near.half*1.04,near.y],[near.x-near.half*.99,near.y],[far.x-far.half*.99,far.y],[far.x-far.half*1.04,far.y]],'#ff5f78');poly([[near.x+near.half*.99,near.y],[near.x+near.half*1.04,near.y],[far.x+far.half*1.04,far.y],[far.x+far.half*.99,far.y]],'#ff5f78')}
+ }
+ // roadside lights
+ for(let i=0;i<18;i++){const z=((i*137+position*.9)%2200);const p=project(z,curve);if(p.p<.02)continue;for(const side of [-1,1]){const x=p.x+side*p.half*1.35,y=p.y;ctx.fillStyle='#31dfff';ctx.globalAlpha=.25+p.p*.7;ctx.fillRect(x-2*p.p,y-35*p.p,4*p.p,35*p.p);ctx.beginPath();ctx.arc(x,y-38*p.p,5*p.p,0,Math.PI*2);ctx.fill()} }ctx.globalAlpha=1;
+ // obstacles as glowing traffic cones
+ for(const o of obstacles){let rel=(o.z-position+TRACK)%TRACK;if(rel<900&&rel>25){const p=project(rel,curve),x=p.x+o.lane*p.half*.78;ctx.save();ctx.translate(x,p.y);ctx.scale(.35+p.p*1.2,.35+p.p*1.2);ctx.fillStyle='#ffb44b';ctx.shadowColor='#ff8c35';ctx.shadowBlur=12;poly([[-12,0],[0,-35],[12,0]],'#ff9b45');ctx.shadowBlur=0;ctx.fillStyle='#fff0c4';ctx.fillRect(-8,-12,16,4);ctx.restore()}}
+ drawCar();
+ // speed vignette
+ if(speed>150){ctx.fillStyle='rgba(58,204,255,'+((speed-150)/900)+')';ctx.fillRect(0,0,W,4)}
+}
+function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.04);last=now;if(playing&&!paused&&!finished){
+ const glove=fresh(),gRoll=glove?clamp((motion.right_roll||0)/28,-1,1):0,gPitch=glove?clamp((motion.right_pitch||0)/28,-1,1):0;
+ const target=glove?gRoll:(keys.right?1:0)-(keys.left?1:0);
+ steer+=(target-steer)*(1-Math.exp(-dt*7));
+ const throttle=glove?clamp(gPitch*.9+.25,0,1):keys.up?1:0;
+ const brake=glove?clamp(-gPitch-.25,0,1):keys.down?1:0;
+ speed=clamp(speed+throttle*105*dt-brake*190*dt-12*dt,0,260);
+ position+=speed*dt*2.1;distance+=speed*dt/3.6;lapClock+=dt;totalClock+=dt;
+ if(Math.abs(steer)>.94)speed=Math.max(0,speed-35*dt);
+ for(const o of obstacles){const rel=(o.z-position+TRACK)%TRACK;if(rel<45&&rel>0&&Math.abs(steer-o.lane*.7)<.22&&!o.hit){speed*=.58;o.hit=true;shake=0.22}if(rel>150)o.hit=false}
+ const nextLap=Math.floor(position/(TRACK/3))+1;if(nextLap>lap){lap=nextLap;$('lap').textContent=Math.min(lap,3)+'/3';lapClock=0;if(lap>3){finished=true;playing=false;$('banner').style.display='grid';$('banner').querySelector('h2').textContent='FINISH LINE';$('banner').querySelector('p').textContent='Race complete! Your time: '+format(totalClock);$('start').textContent='RACE AGAIN'}}
+ }
+ draw();if(shake>0)shake=Math.max(0,shake-dt);$('speed').textContent=Math.round(speed);$('distance').textContent=Math.floor(distance);$('lapTime').textContent=format(lapClock);$('steer').textContent='Steering: '+(steer<-.12?'left':steer>.12?'right':'centered')+' · '+(fresh()?'glove input':'keyboard / waiting');
+}
+function format(t){const m=Math.floor(t/60),s=(t%60).toFixed(1).padStart(4,'0');return String(m).padStart(2,'0')+':'+s}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
