@@ -145,6 +145,10 @@ def create_app(state: MotionState) -> FastAPI:
     async def index() -> FileResponse:
         return FileResponse(INDEX)
 
+    @app.get("/racing")
+    async def racing() -> FileResponse:
+        return FileResponse(ROOT / "racing.html")
+
     @app.get("/health")
     async def health() -> dict[str, Any]:
         return state.snapshot()
